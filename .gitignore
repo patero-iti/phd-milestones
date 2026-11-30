@@ -31,3 +31,7 @@ yarn-error.log*
 *.db
 *.db-journal
 *.sqlite
+
+# Temporary uploads / screenshots
+temp/
+
