@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./thesis.db"
+}
+
+// ----------------------------------------------------
+// THESIS CHAPTERS & WORD BUDGETS
+// ----------------------------------------------------
+
+model Chapter {
+  id          Int       @id @default(autoincrement())
+  number      Int       @unique
+  title       String
+  targetWords Int
+  description String?
+  orderIndex  Int
+  sections    Section[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Section {
+  id            Int          @id @default(autoincrement())
+  chapterId     Int
+  chapter       Chapter      @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  sectionNumber String
+  title         String
+  targetWords   Int
+  actualWords   Int          @default(0)
+  isCentrepiece Boolean      @default(false)
+  notes         String?
+  orderIndex    Int
+  subsections   Subsection[]
+  wordLogs      WordLog[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model Subsection {
+  id               Int       @id @default(autoincrement())
+  sectionId        Int
+  section          Section   @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subsectionNumber String?
+  title            String
+  targetWords      Int
+  actualWords      Int       @default(0)
+  notes            String?
+  orderIndex       Int
+  wordLogs         WordLog[]
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model WordLog {
+  id           Int         @id @default(autoincrement())
+  sectionId    Int?
+  section      Section?    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subsectionId Int?
+  subsection   Subsection? @relation(fields: [subsectionId], references: [id], onDelete: Cascade)
+  wordCount    Int
+  notes        String?
+  loggedAt     DateTime    @default(now())
+}
+
+// ----------------------------------------------------
+// 24-MONTH ROADMAP & TASKS
+// ----------------------------------------------------
+
+model MonthPlan {
+  id              Int              @id @default(autoincrement())
+  yearNumber      Int
+  monthNumber     Int              @unique
+  focusTitle      String
+  isCurrent       Boolean          @default(false)
+  notes           String?
+  tasks           Task[]
+  supervisorGoals SupervisorGoal[]
+  milestones      Milestone[]
+  meetingNotes    MeetingNote[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model Task {
+  id          Int       @id @default(autoincrement())
+  monthPlanId Int
+  monthPlan   MonthPlan @relation(fields: [monthPlanId], references: [id], onDelete: Cascade)
+  title       String
+  category    String    @default("writing")
+  isCompleted Boolean   @default(false)
+  completedAt DateTime?
+  orderIndex  Int       @default(0)
+}
+
+model SupervisorGoal {
+  id          Int       @id @default(autoincrement())
+  monthPlanId Int
+  monthPlan   MonthPlan @relation(fields: [monthPlanId], references: [id], onDelete: Cascade)
+  goalText    String
+  isDiscussed Boolean   @default(false)
+  orderIndex  Int       @default(0)
+}
+
+model Milestone {
+  id          Int       @id @default(autoincrement())
+  monthPlanId Int
+  monthPlan   MonthPlan @relation(fields: [monthPlanId], references: [id], onDelete: Cascade)
+  title       String
+  isAchieved  Boolean   @default(false)
+  achievedAt  DateTime?
+}
+
+model MeetingNote {
+  id              Int                 @id @default(autoincrement())
+  monthPlanId     Int
+  monthPlan       MonthPlan           @relation(fields: [monthPlanId], references: [id], onDelete: Cascade)
+  meetingDate     DateTime?
+  agenda          String?
+  notes           String?
+  actionItems     String?
+  actionItemsList MeetingActionItem[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+}
+
+model MeetingActionItem {
+  id            Int         @id @default(autoincrement())
+  meetingNoteId Int
+  meetingNote   MeetingNote @relation(fields: [meetingNoteId], references: [id], onDelete: Cascade)
+  title         String
+  isCompleted   Boolean     @default(false)
+  completedAt   DateTime?
+  createdAt     DateTime    @default(now())
+}
+
+// ----------------------------------------------------
+// MASTER CHECKLISTS (End of Year, Chapter & Pre-Submission)
+// ----------------------------------------------------
+
+model MasterChecklistGroup {
+  id       Int                   @id @default(autoincrement())
+  groupKey String                @unique
+  title    String
+  items    MasterChecklistItem[]
+}
+
+model MasterChecklistItem {
+  id          Int                  @id @default(autoincrement())
+  groupId     Int
+  group       MasterChecklistGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  category    String?
+  title       String
+  isCompleted Boolean              @default(false)
+  completedAt DateTime?
+  orderIndex  Int                  @default(0)
+}
