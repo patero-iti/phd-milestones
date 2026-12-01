@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, useMemo } from "react";
+import Link from "next/link";
 import { updateSectionWordCount, updateSubsectionWordCount } from "@/app/actions";
 import QuickLogModal from "@/components/QuickLogModal";
 import WordLogHistoryModal from "@/components/WordLogHistoryModal";
@@ -16,6 +17,7 @@ import {
   Copy,
   CheckCircle2,
   Filter,
+  Library,
 } from "lucide-react";
 
 interface WordLogItem {
@@ -45,6 +47,10 @@ interface SectionItem {
   notes: string | null;
   subsections: SubsectionItem[];
   wordLogs: WordLogItem[];
+  _count?: {
+    literatureSources: number;
+    quotes: number;
+  };
 }
 
 interface ChapterItem {
@@ -415,6 +421,17 @@ export default function WordBudgetClient({ chapters }: { chapters: ChapterItem[]
                                 Intellectual Centrepiece
                               </span>
                             )}
+                            <Link
+                              href={`/literature?section=${section.id}`}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full border border-indigo-200 transition"
+                              title="Open mapped literature, quotes & gaps for this section"
+                            >
+                              <Library className="w-3 h-3" />
+                              <span>
+                                {section._count?.literatureSources ?? 0} src
+                                {(section._count?.quotes ?? 0) > 0 ? ` • ${section._count?.quotes} qt` : ""}
+                              </span>
+                            </Link>
                           </div>
 
                           <div className="flex items-center gap-4">

@@ -24,35 +24,41 @@ model Chapter {
 }
 
 model Section {
-  id            Int          @id @default(autoincrement())
-  chapterId     Int
-  chapter       Chapter      @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  sectionNumber String
-  title         String
-  targetWords   Int
-  actualWords   Int          @default(0)
-  isCentrepiece Boolean      @default(false)
-  notes         String?
-  orderIndex    Int
-  subsections   Subsection[]
-  wordLogs      WordLog[]
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  id                Int                    @id @default(autoincrement())
+  chapterId         Int
+  chapter           Chapter                @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  sectionNumber     String
+  title             String
+  targetWords       Int
+  actualWords       Int                    @default(0)
+  isCentrepiece     Boolean                @default(false)
+  notes             String?
+  orderIndex        Int
+  subsections       Subsection[]
+  wordLogs          WordLog[]
+  literatureSources LiteratureSource[]
+  quotes            LiteratureQuote[]
+  researchGaps      ResearchGap[]
+  contributions     ResearchContribution[]
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
 }
 
 model Subsection {
-  id               Int       @id @default(autoincrement())
-  sectionId        Int
-  section          Section   @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  subsectionNumber String?
-  title            String
-  targetWords      Int
-  actualWords      Int       @default(0)
-  notes            String?
-  orderIndex       Int
-  wordLogs         WordLog[]
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id                Int                @id @default(autoincrement())
+  sectionId         Int
+  section           Section            @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subsectionNumber  String?
+  title             String
+  targetWords       Int
+  actualWords       Int                @default(0)
+  notes             String?
+  orderIndex        Int
+  wordLogs          WordLog[]
+  literatureSources LiteratureSource[]
+  quotes            LiteratureQuote[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 }
 
 model WordLog {
@@ -157,4 +163,138 @@ model MasterChecklistItem {
   isCompleted Boolean              @default(false)
   completedAt DateTime?
   orderIndex  Int                  @default(0)
+}
+
+// ----------------------------------------------------
+// LITERATURE MATRIX & KNOWLEDGE MANAGEMENT MODULE
+// ----------------------------------------------------
+
+model LiteratureSource {
+  id             Int                    @id @default(autoincrement())
+  title          String
+  authors        String[]
+  year           Int
+  journal        String?
+  publisher      String?
+  doi            String?
+  isbn           String?
+  url            String?
+  abstract       String?
+  notes          String?
+  readStatus     String                 @default("To Read") // To Read | Reading | Read | Cited | Integrated
+  importance     Int                    @default(3) // 1 Peripheral .. 5 Foundational
+  isPriority     Boolean                @default(false)
+  readAt         DateTime?
+  citedAt        DateTime?
+  concepts       LiteratureConcept[]
+  sections       Section[]
+  subsections    Subsection[]
+  quotes         LiteratureQuote[]
+  contributions  ResearchContribution[]
+  relatedFrom    SourceRelation[]       @relation("SourceRelationFrom")
+  relatedTo      SourceRelation[]       @relation("SourceRelationTo")
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+}
+
+model LiteratureConcept {
+  id            Int                @id @default(autoincrement())
+  name          String             @unique
+  category      String             @default("Core") // Core | Emerging
+  description   String?
+  targetSources Int                @default(10)
+  posX          Float?
+  posY          Float?
+  sources       LiteratureSource[]
+  quotes        LiteratureQuote[]
+  researchGaps  ResearchGap[]
+  outgoingEdges ConceptEdge[]      @relation("ConceptEdgeFrom")
+  incomingEdges ConceptEdge[]      @relation("ConceptEdgeTo")
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+}
+
+model ConceptEdge {
+  id            Int               @id @default(autoincrement())
+  fromConceptId Int
+  fromConcept   LiteratureConcept @relation("ConceptEdgeFrom", fields: [fromConceptId], references: [id], onDelete: Cascade)
+  toConceptId   Int
+  toConcept     LiteratureConcept @relation("ConceptEdgeTo", fields: [toConceptId], references: [id], onDelete: Cascade)
+  label         String?
+  createdAt     DateTime          @default(now())
+
+  @@unique([fromConceptId, toConceptId])
+}
+
+model SourceRelation {
+  id           Int              @id @default(autoincrement())
+  fromSourceId Int
+  fromSource   LiteratureSource @relation("SourceRelationFrom", fields: [fromSourceId], references: [id], onDelete: Cascade)
+  toSourceId   Int
+  toSource     LiteratureSource @relation("SourceRelationTo", fields: [toSourceId], references: [id], onDelete: Cascade)
+  relationship String           @default("Related To")
+  createdAt    DateTime         @default(now())
+
+  @@unique([fromSourceId, toSourceId])
+}
+
+model LiteratureQuote {
+  id           Int                @id @default(autoincrement())
+  sourceId     Int
+  source       LiteratureSource   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  text         String
+  page         String?
+  conceptId    Int?
+  concept      LiteratureConcept? @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+  sectionId    Int?
+  section      Section?           @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  subsectionId Int?
+  subsection   Subsection?        @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
+  notes        String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model ResearchGap {
+  id              Int                @id @default(autoincrement())
+  topic           String
+  conceptId       Int?
+  concept         LiteratureConcept? @relation(fields: [conceptId], references: [id], onDelete: SetNull)
+  sectionId       Int?
+  section         Section?           @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  currentCoverage Int                @default(0)
+  desiredCoverage Int                @default(15)
+  priority        String             @default("Medium") // High | Medium | Low
+  status          String             @default("Open") // Open | In Progress | Addressed
+  notes           String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+}
+
+model ResearchContribution {
+  id          Int                @id @default(autoincrement())
+  title       String
+  category    String             @default("Theoretical") // Theoretical | Methodological | Practical
+  status      String             @default("Idea") // Idea | Emerging | Supported | Well Supported | Contribution Ready
+  description String?
+  sectionId   Int?
+  section     Section?           @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  sources     LiteratureSource[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+}
+
+model ReadingSettings {
+  id          Int      @id @default(autoincrement())
+  monthlyGoal Int      @default(10)
+  updatedAt   DateTime @updatedAt
+}
+
+model ReadingActivityLog {
+  id           Int      @id @default(autoincrement())
+  dateKey      String   @unique // YYYY-MM-DD
+  articlesRead Int      @default(1)
+  minutesSpent Int      @default(30)
+  notes        String?
+  createdAt    DateTime @default(now())
 }

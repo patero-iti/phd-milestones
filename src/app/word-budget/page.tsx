@@ -21,6 +21,12 @@ export default async function WordBudgetPage() {
             orderBy: { loggedAt: "desc" },
             take: 10,
           },
+          _count: {
+            select: {
+              literatureSources: true,
+              quotes: true,
+            },
+          },
         },
         orderBy: { orderIndex: "asc" },
       },

@@ -15,6 +15,10 @@ import {
   Star,
   Users,
   FileText,
+  Library,
+  Quote,
+  GitBranch,
+  AlertTriangle,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -33,9 +37,24 @@ export default async function DashboardPage() {
 
   const centrepieces = await prisma.section.findMany({
     where: { isCentrepiece: true },
-    include: { chapter: true, subsections: true },
+    include: {
+      chapter: true,
+      subsections: true,
+      _count: { select: { literatureSources: true, quotes: true } },
+    },
     orderBy: { sectionNumber: "asc" },
   });
+
+  const [litSources, litQuotesCount, litOpenGapsCount, litConceptsCount] = await Promise.all([
+    prisma.literatureSource.findMany({ select: { readStatus: true } }),
+    prisma.literatureQuote.count(),
+    prisma.researchGap.count({ where: { status: { not: "Addressed" } } }),
+    prisma.literatureConcept.count(),
+  ]);
+
+  const litTotal = litSources.length;
+  const litRead = litSources.filter((s) => ["Read", "Cited", "Integrated"].includes(s.readStatus)).length;
+  const litIntegrated = litSources.filter((s) => s.readStatus === "Integrated").length;
 
   const monthPlans = await prisma.monthPlan.findMany({
     include: {
@@ -104,6 +123,14 @@ export default async function DashboardPage() {
 
           <div className="mt-6 flex flex-wrap items-center gap-3 text-xs font-medium">
             <QuickLogModal chapters={chapters} buttonText="Quick Log Session" />
+            <Link
+              href="/literature"
+              className="inline-flex items-center gap-2 bg-purple-600/80 hover:bg-purple-500 text-white px-4 py-2.5 rounded-lg backdrop-blur-sm border border-purple-400/30 transition font-semibold"
+            >
+              <Library className="w-4 h-4" />
+              <span>Literature Matrix</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
             <Link
               href="/word-budget"
               className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2.5 rounded-lg backdrop-blur-sm border border-white/10 transition"
@@ -344,6 +371,58 @@ export default async function DashboardPage() {
         </div>
       )}
 
+      {/* Literature Matrix Pulse Card */}
+      <div className="bg-white rounded-2xl border border-indigo-200/80 shadow-sm p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+              <Library className="w-3.5 h-3.5" />
+              Literature Matrix
+            </span>
+            <span className="text-xs text-slate-400 font-medium">
+              {litConceptsCount} concepts mapped • {litQuotesCount} quotes ready
+            </span>
+          </div>
+          <h2 className="text-lg font-bold text-slate-900">
+            {litTotal} Sources Tracked • {litRead} Read • {litIntegrated} Integrated
+          </h2>
+          <p className="text-xs text-slate-500">
+            Connect literature directly to chapters, harvest citations in your Quote Bank, monitor {litOpenGapsCount} active research gaps, and explore your conceptual network.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0 text-xs font-semibold">
+          <Link
+            href="/literature"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-sm transition"
+          >
+            <Library className="w-3.5 h-3.5" />
+            Open Matrix
+          </Link>
+          <Link
+            href="/literature?tab=quotes"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg transition"
+          >
+            <Quote className="w-3.5 h-3.5" />
+            Quote Bank ({litQuotesCount})
+          </Link>
+          <Link
+            href="/literature?tab=gaps"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg transition"
+          >
+            <AlertTriangle className="w-3.5 h-3.5" />
+            Gaps ({litOpenGapsCount})
+          </Link>
+          <Link
+            href="/literature?tab=network"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg transition"
+          >
+            <GitBranch className="w-3.5 h-3.5" />
+            Concept Network
+          </Link>
+        </div>
+      </div>
+
       {/* The 6 Intellectual Centrepieces Grid */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
@@ -385,18 +464,31 @@ export default async function DashboardPage() {
                   <p className="text-xs text-slate-500 mt-2 italic">{cp.notes}</p>
                 </div>
 
-                <div className="mt-5 pt-4 border-t border-slate-100">
-                  <div className="flex justify-between items-baseline text-xs mb-1.5">
-                    <span className="text-slate-600 font-medium">
-                      {cpActual.toLocaleString()} / {cp.targetWords.toLocaleString()} words
-                    </span>
-                    <span className="font-bold text-amber-600">{cpPercent}%</span>
+                <div className="mt-5 pt-4 border-t border-slate-100 space-y-2.5">
+                  <div>
+                    <div className="flex justify-between items-baseline text-xs mb-1.5">
+                      <span className="text-slate-600 font-medium">
+                        {cpActual.toLocaleString()} / {cp.targetWords.toLocaleString()} words
+                      </span>
+                      <span className="font-bold text-amber-600">{cpPercent}%</span>
+                    </div>
+                    <div className="w-full bg-slate-100 rounded-full h-2">
+                      <div
+                        className="bg-amber-500 h-2 rounded-full transition-all"
+                        style={{ width: `${Math.min(cpPercent, 100)}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="w-full bg-slate-100 rounded-full h-2">
-                    <div
-                      className="bg-amber-500 h-2 rounded-full transition-all"
-                      style={{ width: `${Math.min(cpPercent, 100)}%` }}
-                    />
+                  <div className="flex items-center justify-between text-[11px] pt-1">
+                    <span className="text-slate-500 font-medium">
+                      {cp._count.literatureSources} sources • {cp._count.quotes} quotes
+                    </span>
+                    <Link
+                      href={`/literature?section=${cp.id}`}
+                      className="text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-0.5"
+                    >
+                      View Literature <ArrowRight className="w-3 h-3" />
+                    </Link>
                   </div>
                 </div>
               </div>
